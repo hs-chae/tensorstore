@@ -318,11 +318,7 @@ class Rational {
   }
 
   friend constexpr Rational operator/(Rational t, I i) {
-    if (t.is_nan() || i == 0) return nan();
-    I gcd = GreatestCommonDivisor(i, t.n_);
-    t.n_ /= gcd;
-    if (internal::MulOverflow(t.d_, i / gcd, &t.d_)) return nan();
-    return t;
+    return t / Rational(i);
   }
 
   friend constexpr Rational operator/(I i, Rational r) {

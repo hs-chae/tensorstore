@@ -22,12 +22,12 @@
 
 #include "tensorstore/util/rational.h"
 
+#include <gtest/gtest.h>
 #include <stdint.h>
 
 #include <cmath>
 #include <limits>
 
-#include <gtest/gtest.h>
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 
@@ -277,6 +277,50 @@ TEST(RationalTest, Division) {
   EXPECT_TRUE((r /= static_cast<T>(0)).is_nan());
 
   EXPECT_EQ(rational_type(-1) / rational_type(-3), rational_type(1, 3));
+}
+
+template <typename I>
+void CheckIntegerDivisionNormalization() {
+  using R = Rational<I>;
+  constexpr R one_over_minus_two = R(1) / I(-2);
+  EXPECT_EQ(R(-1, 2), one_over_minus_two);
+  EXPECT_LT(one_over_minus_two, I(0));
+  EXPECT_FALSE(one_over_minus_two > I(0));
+  for (I n : {I(-6), I(-1), I(0), I(1), I(6)}) {
+    for (I d : {I(1), I(2), I(3)}) {
+      for (I divisor : {I(-6), I(-2), I(-1), I(1), I(2), I(6)}) {
+        const R value(n, d);
+        const R actual = value / divisor;
+        const R expected = value / R(divisor);
+        EXPECT_EQ(expected, actual);
+        EXPECT_GT(actual.denominator(), I(0));
+        EXPECT_EQ(actual.numerator() < I(0), actual < I(0));
+        EXPECT_EQ(actual.numerator() > I(0), actual > I(0));
+        R assigned = value;
+        assigned /= divisor;
+        EXPECT_EQ(expected, assigned);
+      }
+    }
+  }
+  const I min = std::numeric_limits<I>::min();
+  const I max = std::numeric_limits<I>::max();
+  EXPECT_TRUE((R(min) / I(-1)).is_nan());
+  EXPECT_EQ(R(-(min / I(2))), R(min) / I(-2));
+  EXPECT_EQ(R(1), R(min) / min);
+  EXPECT_EQ(R(0), R(0) / min);
+  EXPECT_TRUE((R(1) / min).is_nan());
+  EXPECT_EQ(R(-max), R(max) / I(-1));
+  EXPECT_TRUE((R(1) / I(0)).is_nan());
+  EXPECT_TRUE((R(0) / I(0)).is_nan());
+  EXPECT_TRUE((R::nan() / I(-1)).is_nan());
+}
+
+TEST(RationalTest, IntegerDivisionNormalization32) {
+  CheckIntegerDivisionNormalization<int32_t>();
+}
+
+TEST(RationalTest, IntegerDivisionNormalization64) {
+  CheckIntegerDivisionNormalization<int64_t>();
 }
 
 TEST(RationalTest, AssignArithmetic) {
