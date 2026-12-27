@@ -540,12 +540,18 @@ class Rational {
       U a = n / d;
       U r = n % d;
       U q2 = q0 + a * q1;
-      if (q2 >= max_denominator) {
+      if (q1 != 0 && q2 >= max_denominator) {
         // Final term.
         //
         // Determine by how much we should reduce the final term.
         U x = (max_denominator - q0) / q1;
-        auto result = (x * 2 >= a)
+        // At exactly half a quotient, compare the remaining tail
+        // against the preceding denominator ratio. Avoid cross products.
+        bool choose_intermediate =
+            x * 2 > a || (x * 2 == a &&
+                          Rational(static_cast<I>(r), static_cast<I>(d)) <=
+                              Rational(static_cast<I>(q0), static_cast<I>(q1)));
+        auto result = choose_intermediate
                           ? Rational(reduced_tag{}, static_cast<I>(p0 + x * p1),
                                      static_cast<I>(q0 + x * q1))
                           : Rational(reduced_tag{}, static_cast<I>(p1),

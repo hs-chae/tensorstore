@@ -22,12 +22,12 @@
 
 #include "tensorstore/util/rational.h"
 
+#include <gtest/gtest.h>
 #include <stdint.h>
 
 #include <cmath>
 #include <limits>
 
-#include <gtest/gtest.h>
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 
@@ -411,6 +411,41 @@ TEST(ApproximateTest, Simple) {
   EXPECT_EQ(R(311, 99), R::FromDouble(pi).Approximate(100));
   EXPECT_EQ(R(355, 113), R::FromDouble(pi).Approximate(1000));
   EXPECT_EQ(R(312689, 99532), R::FromDouble(pi).Approximate(100000));
+}
+
+template <typename I>
+void CheckClosestBoundedDenominator() {
+  using R = Rational<I>;
+  constexpr R rounded = R(2, 9).Approximate(2);
+  EXPECT_EQ(R(0), rounded);
+  EXPECT_EQ(R(0), R(-2, 9).Approximate(2));
+  EXPECT_EQ(R(0), R(2, 5).Approximate(1));
+  EXPECT_EQ(R(0), R(-2, 5).Approximate(1));
+  EXPECT_EQ(R(1), R(3, 5).Approximate(1));
+  EXPECT_EQ(R(-1), R(-3, 5).Approximate(1));
+  EXPECT_EQ(R(1, 2), R(3, 7).Approximate(2));
+  EXPECT_EQ(R(1, 2), R(4, 11).Approximate(2));
+  EXPECT_EQ(R(3, 7), R(3, 7).Approximate(7));
+  const R positive_tie = R(1, 2).Approximate(1);
+  EXPECT_TRUE(positive_tie == R(0) || positive_tie == R(1));
+  const R negative_tie = R(-1, 2).Approximate(1);
+  EXPECT_TRUE(negative_tie == R(0) || negative_tie == R(-1));
+  EXPECT_EQ(R(0), R::FromDouble(2.0 / 9.0).Approximate(2));
+  EXPECT_EQ(R(0), R::FromDouble(-2.0 / 9.0).Approximate(2));
+  const I max = std::numeric_limits<I>::max();
+  EXPECT_EQ(R(1), R(max, max - I(1)).Approximate(1));
+  EXPECT_EQ(R(-1), R(-max, max - I(1)).Approximate(1));
+  const R large_tie = R(max, max - I(1)).Approximate(max / I(2));
+  EXPECT_TRUE(large_tie == R(1) ||
+              large_tie == R(max / I(2) + I(1), max / I(2)));
+}
+
+TEST(ApproximateTest, ClosestBoundedDenominator32) {
+  CheckClosestBoundedDenominator<int32_t>();
+}
+
+TEST(ApproximateTest, ClosestBoundedDenominator64) {
+  CheckClosestBoundedDenominator<int64_t>();
 }
 
 }  // namespace
