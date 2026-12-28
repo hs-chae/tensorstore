@@ -305,20 +305,15 @@ class Rational {
         internal::MulOverflow(t.d_ / gcd2, r.n_ / gcd1, &t.d_)) {
       return nan();
     }
-
-    if (t.d_ < 0) {
-      if (t.d_ == std::numeric_limits<I>::min() ||
-          t.n_ == std::numeric_limits<I>::min()) {
-        return nan();
-      }
-      t.n_ = -t.n_;
-      t.d_ = -t.d_;
-    }
-    return t;
+    return NormalizeSign(t);
   }
 
   friend constexpr Rational operator/(Rational t, I i) {
-    return t / Rational(i);
+    if (t.is_nan() || i == 0) return nan();
+    I gcd = GreatestCommonDivisor(i, t.n_);
+    t.n_ /= gcd;
+    if (internal::MulOverflow(t.d_, i / gcd, &t.d_)) return nan();
+    return NormalizeSign(t);
   }
 
   friend constexpr Rational operator/(I i, Rational r) {
@@ -328,15 +323,7 @@ class Rational {
     // Compute: t.n_ = (i / gcd1) * r.d_
     if (internal::MulOverflow(i / gcd1, r.d_, &t.n_)) return nan();
     t.d_ = r.n_ / gcd1;
-    if (t.d_ < 0) {
-      if (t.d_ == std::numeric_limits<I>::min() ||
-          t.n_ == std::numeric_limits<I>::min()) {
-        return nan();
-      }
-      t.n_ = -t.n_;
-      t.d_ = -t.d_;
-    }
-    return t;
+    return NormalizeSign(t);
   }
 
   constexpr Rational& operator/=(Rational r) { return *this = *this / r; }
@@ -573,6 +560,19 @@ class Rational {
   constexpr Rational(reduced_tag, I n, I d) : n_(n), d_(d) {}
   constexpr Rational(reduced_tag, std::pair<I, I> p)
       : n_(p.first), d_(p.second) {}
+
+  // Normalize the sign of an already reduced quotient.
+  static constexpr Rational NormalizeSign(Rational t) {
+    if (t.d_ < 0) {
+      if (t.d_ == std::numeric_limits<I>::min() ||
+          t.n_ == std::numeric_limits<I>::min()) {
+        return nan();
+      }
+      t.n_ = -t.n_;
+      t.d_ = -t.d_;
+    }
+    return t;
+  }
 
   // Reduce the fraction to lowest terms with a positive denominator.
   //
